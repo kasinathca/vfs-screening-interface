@@ -1,0 +1,42 @@
+{
+  "name": "vfs-screening",
+  "version": "1.0.0",
+  "description": "VIT Film Society — Screening Kiosk",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev":   "electron . --dev",
+    "build": "electron-builder --dir",
+    "dist":  "electron-builder"
+  },
+  "devDependencies": {
+    "electron":         "^29.0.0",
+    "electron-builder": "^24.0.0"
+  },
+  "build": {
+    "appId":       "com.vfs.screening",
+    "productName": "VFS Screening",
+    "copyright":   "VIT Film Society",
+    "files": [
+      "**/*",
+      "!node_modules/.cache/**",
+      "!*.md"
+    ],
+    "extraResources": [
+      { "from": "assets", "to": "assets" }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon":   "assets/icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon":   "assets/icon.icns",
+      "category": "public.app-category.entertainment"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon":   "assets/icon.png"
+    }
+  }
+}

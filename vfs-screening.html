@@ -1,0 +1,1142 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VFS — VIT Film Society</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/*  DESIGN TOKENS  */
+:root {
+  --cream:      #f0ebe0;
+  --cream-dim:  #b8b0a0;
+  --dark:       #0c0a08;
+  --darker:     #070604;
+  --card-bg:    #121008;
+  --card-hover: #1a1612;
+  --gold:       #c9a84c;
+  --gold-dim:   #7a6230;
+  --gold-pale:  rgba(201,168,76,.12);
+  --red:        #c02828;
+  --red-dim:    rgba(192,40,40,.15);
+  --text-dim:   #5a5248;
+  --text-mid:   #8a8070;
+  --border:     rgba(201,168,76,.1);
+  --border-mid: rgba(201,168,76,.2);
+  --overlay:    rgba(5,4,3,.97);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+
+body {
+  background:var(--darker); color:var(--cream);
+  font-family:'Crimson Pro',serif;
+  min-height:100vh; overflow-x:hidden;
+}
+
+/* grain */
+body::after {
+  content:''; position:fixed; inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:9998; opacity:.35;
+}
+
+/*  FILMSTRIP  */
+.filmstrip {
+  position:fixed; right:0; top:0; bottom:0; width:20px;
+  background:repeating-linear-gradient(to bottom,#0e0c0a 0,#0e0c0a 14px,transparent 14px,transparent 18px);
+  opacity:.25; pointer-events:none; z-index:50;
+}
+.filmstrip-holes { position:absolute; inset:0; display:flex; flex-direction:column; gap:18px; padding:9px 6px; }
+.filmstrip-hole  { width:8px; height:6px; border-radius:1px; background:var(--darker); flex-shrink:0; }
+
+/*  HEADER  */
+header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:22px 56px; border-bottom:1px solid var(--border);
+  position:sticky; top:0;
+  background:rgba(7,6,4,.94); backdrop-filter:blur(24px); z-index:200;
+}
+
+.logo-block { display:flex; align-items:center; gap:16px; }
+.logo-vfs {
+  font-family:'Bebas Neue',sans-serif; font-size:48px;
+  letter-spacing:6px; color:var(--gold); line-height:1;
+  text-shadow:0 0 80px rgba(201,168,76,.25);
+}
+.logo-div  { width:1px; height:34px; background:var(--gold-dim); opacity:.5; }
+.logo-text { display:flex; flex-direction:column; gap:2px; }
+.logo-text .t1 {
+  font-family:'DM Mono',monospace; font-size:9px;
+  letter-spacing:3.5px; color:var(--gold-dim); text-transform:uppercase;
+}
+.logo-text .t2 { font-size:12px; font-style:italic; color:var(--text-mid); }
+
+.header-center {
+  display:flex; border:1px solid var(--border); border-radius:1px; overflow:hidden;
+}
+.nav-tab {
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2.5px;
+  color:var(--text-dim); text-transform:uppercase;
+  padding:9px 22px; cursor:pointer; background:transparent; border:none;
+  transition:all .2s;
+}
+.nav-tab.active { color:var(--gold); background:var(--gold-pale); }
+.nav-tab:hover:not(.active) { color:var(--cream-dim); background:rgba(255,255,255,.03); }
+.nav-tab + .nav-tab { border-left:1px solid var(--border); }
+
+.header-right { display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+.event-label  { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:3px; color:var(--gold-dim); text-transform:uppercase; }
+.event-name   { font-family:'Bebas Neue',sans-serif; font-size:18px; letter-spacing:3px; color:var(--cream); }
+.live-tag {
+  display:inline-flex; align-items:center; gap:6px;
+  font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px; color:var(--red);
+}
+.live-tag::before {
+  content:''; width:6px; height:6px; border-radius:50%;
+  background:var(--red); animation:pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+
+/*  TOOLBAR  */
+.toolbar {
+  padding:20px 56px 0;
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+}
+
+.search-wrap { position:relative; flex:1; min-width:180px; max-width:320px; }
+.search-wrap svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-dim); pointer-events:none; }
+#searchInput {
+  width:100%; background:var(--card-bg); border:1px solid var(--border);
+  color:var(--cream); font-family:'DM Mono',monospace; font-size:11px;
+  letter-spacing:1px; padding:9px 12px 9px 36px;
+  outline:none; border-radius:1px; transition:border-color .2s;
+}
+#searchInput::placeholder { color:var(--text-dim); }
+#searchInput:focus { border-color:var(--gold-dim); }
+
+.filter-pills { display:flex; gap:6px; flex-wrap:wrap; }
+.pill {
+  font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px;
+  color:var(--text-mid); text-transform:uppercase;
+  border:1px solid rgba(255,255,255,.08); background:transparent;
+  padding:6px 14px; cursor:pointer; border-radius:1px; transition:all .2s;
+}
+.pill.active { color:var(--gold); border-color:var(--gold-dim); background:var(--gold-pale); }
+.pill:hover:not(.active) { color:var(--cream-dim); border-color:rgba(255,255,255,.2); }
+
+.sort-sel {
+  font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px;
+  color:var(--text-mid); background:var(--card-bg);
+  border:1px solid var(--border); padding:7px 28px 7px 12px;
+  outline:none; cursor:pointer; appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235a5248'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 10px center;
+  border-radius:1px; margin-left:auto;
+}
+.sort-sel:focus { border-color:var(--gold-dim); }
+.sort-sel option { background:#1a1612; }
+
+/*  SECTION HEADER  */
+.section-header {
+  display:flex; align-items:baseline; gap:16px;
+  padding:28px 56px 20px;
+}
+.section-title { font-family:'Bebas Neue',sans-serif; font-size:28px; letter-spacing:4px; color:var(--cream); }
+.section-count { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-dim); letter-spacing:2px; }
+.section-line  { flex:1; height:1px; background:linear-gradient(to right,var(--border-mid),transparent); }
+
+/*  FILM GRID  */
+#galleryView { padding-bottom:120px; }
+
+.film-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(210px,1fr));
+  gap:20px; padding:0 56px;
+}
+
+.film-card {
+  cursor:pointer; position:relative; border-radius:2px; overflow:hidden;
+  background:var(--card-bg); border:1px solid rgba(255,255,255,.04);
+  transition:transform .35s cubic-bezier(.25,.46,.45,.94), border-color .35s, box-shadow .35s;
+  animation:cardIn .5s ease both;
+}
+.film-card:hover {
+  transform:translateY(-8px) scale(1.02);
+  border-color:rgba(201,168,76,.15);
+  box-shadow:0 20px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(201,168,76,.08);
+}
+@keyframes cardIn { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+.film-card:nth-child(1){animation-delay:.04s}
+.film-card:nth-child(2){animation-delay:.08s}
+.film-card:nth-child(3){animation-delay:.12s}
+.film-card:nth-child(4){animation-delay:.16s}
+.film-card:nth-child(5){animation-delay:.20s}
+.film-card:nth-child(6){animation-delay:.24s}
+.film-card:nth-child(7){animation-delay:.28s}
+.film-card:nth-child(8){animation-delay:.32s}
+
+.poster-wrap { position:relative; aspect-ratio:2/3; overflow:hidden; }
+.poster-placeholder { width:100%; height:100%; }
+
+.card-overlay {
+  position:absolute; inset:0;
+  background:linear-gradient(to top,rgba(0,0,0,.9) 0%,rgba(0,0,0,.3) 45%,transparent 100%);
+  opacity:.65; transition:opacity .3s;
+}
+.film-card:hover .card-overlay { opacity:1; }
+
+.play-btn {
+  position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%) scale(.7); opacity:0;
+  width:52px; height:52px; border-radius:50%; border:2px solid var(--gold);
+  display:flex; align-items:center; justify-content:center;
+  transition:all .3s cubic-bezier(.25,.46,.45,.94);
+  background:rgba(0,0,0,.35); backdrop-filter:blur(4px);
+}
+.play-btn svg { color:var(--gold); margin-left:3px; }
+.film-card:hover .play-btn { transform:translate(-50%,-50%) scale(1); opacity:1; }
+
+.queue-btn {
+  position:absolute; top:10px; right:10px; opacity:0;
+  width:32px; height:32px; border-radius:50%;
+  border:1px solid rgba(255,255,255,.25);
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(0,0,0,.5); backdrop-filter:blur(4px);
+  cursor:pointer; transition:all .25s;
+  color:rgba(255,255,255,.7); font-size:16px; line-height:1;
+}
+.queue-btn:hover { border-color:var(--gold); color:var(--gold); }
+.film-card:hover .queue-btn { opacity:1; }
+.film-card .queue-btn.queued { opacity:1; color:var(--gold); border-color:var(--gold); }
+
+.duration-badge {
+  position:absolute; bottom:10px; right:10px;
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:1px;
+  color:rgba(240,235,224,.75); background:rgba(0,0,0,.55);
+  padding:3px 8px; border-radius:1px;
+}
+
+.card-info { padding:14px 16px 18px; }
+.card-genre { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2.5px; color:var(--gold-dim); text-transform:uppercase; margin-bottom:5px; }
+.card-title { font-family:'Bebas Neue',sans-serif; font-size:19px; letter-spacing:1.5px; color:var(--cream); line-height:1.1; margin-bottom:5px; }
+.card-director { font-size:12px; color:var(--text-mid); font-style:italic; }
+
+.empty-state { grid-column:1/-1; text-align:center; padding:80px 20px; color:var(--text-dim); }
+.empty-state p { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:2px; margin-top:16px; }
+
+/*  QUEUE PANEL  */
+.queue-panel {
+  position:fixed; right:24px; bottom:80px; width:300px;
+  background:#100e0b; border:1px solid var(--border-mid); border-radius:2px;
+  z-index:300; transform:translateX(340px); opacity:0;
+  transition:all .35s cubic-bezier(.25,.46,.45,.94);
+  max-height:420px; display:flex; flex-direction:column;
+}
+.queue-panel.open { transform:translateX(0); opacity:1; }
+
+.queue-header { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--border); }
+.queue-header-title { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:3px; color:var(--gold); text-transform:uppercase; }
+.queue-close-btn { background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:16px; transition:color .2s; }
+.queue-close-btn:hover { color:var(--cream); }
+
+.queue-list { overflow-y:auto; flex:1; scrollbar-width:thin; scrollbar-color:var(--gold-dim) transparent; }
+.queue-item { display:flex; align-items:center; gap:12px; padding:10px 18px; border-bottom:1px solid rgba(255,255,255,.04); cursor:pointer; transition:background .2s; }
+.queue-item:hover { background:rgba(255,255,255,.03); }
+.queue-item-num  { font-family:'DM Mono',monospace; font-size:11px; color:var(--text-dim); min-width:18px; }
+.queue-item-info { flex:1; min-width:0; }
+.queue-item-title { font-family:'Bebas Neue',sans-serif; font-size:15px; letter-spacing:1px; color:var(--cream); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.queue-item-dur  { font-family:'DM Mono',monospace; font-size:9px; color:var(--text-dim); }
+.queue-remove-btn { background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:14px; padding:4px; transition:color .2s; }
+.queue-remove-btn:hover { color:var(--red); }
+
+.queue-footer { padding:12px 18px; border-top:1px solid var(--border); display:flex; gap:8px; }
+.btn-queue-play  { flex:1; background:var(--gold); color:var(--dark); border:none; font-family:'Bebas Neue',sans-serif; font-size:16px; letter-spacing:2px; padding:10px; cursor:pointer; transition:all .2s; border-radius:1px; }
+.btn-queue-play:hover { background:#e0bc5c; }
+.btn-queue-clear { background:transparent; color:var(--text-dim); border:1px solid rgba(255,255,255,.1); font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px; padding:10px 14px; cursor:pointer; transition:all .2s; border-radius:1px; }
+.btn-queue-clear:hover { color:var(--cream); border-color:rgba(255,255,255,.3); }
+
+.queue-toggle {
+  position:fixed; right:24px; bottom:76px; z-index:250; display:none;
+  background:var(--card-bg); border:1px solid var(--border-mid);
+  color:var(--gold); font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px;
+  padding:10px 16px; cursor:pointer; border-radius:1px; transition:all .2s;
+  align-items:center; gap:8px;
+}
+.queue-toggle:hover { background:var(--gold); color:var(--dark); }
+.queue-toggle.visible { display:flex; }
+.queue-badge { background:var(--red); color:#fff; border-radius:50%; width:18px; height:18px; display:inline-flex; align-items:center; justify-content:center; font-family:'DM Mono',monospace; font-size:10px; }
+
+/*  MODAL  */
+.film-modal { position:fixed; inset:0; z-index:500; display:none; align-items:center; justify-content:center; }
+.film-modal.active { display:flex; }
+.modal-backdrop { position:absolute; inset:0; background:var(--overlay); backdrop-filter:blur(10px); }
+
+.modal-content {
+  position:relative; z-index:1;
+  width:92vw; max-width:980px; max-height:90vh;
+  overflow-y:auto; background:#0f0d0b;
+  border:1px solid rgba(201,168,76,.18); border-radius:2px;
+  display:grid; grid-template-columns:280px 1fr;
+  animation:modalIn .4s cubic-bezier(.25,.46,.45,.94);
+  scrollbar-width:none;
+}
+.modal-content::-webkit-scrollbar { display:none; }
+@keyframes modalIn { from{opacity:0;transform:scale(.94) translateY(24px)} to{opacity:1;transform:scale(1) translateY(0)} }
+
+.modal-poster { position:relative; aspect-ratio:2/3; overflow:hidden; min-height:400px; }
+.modal-poster-ph { width:100%; height:100%; }
+.modal-poster-overlay { position:absolute; inset:0; background:linear-gradient(to right,transparent 60%,#0f0d0b 100%); }
+
+.modal-body { padding:36px 40px 36px 32px; display:flex; flex-direction:column; }
+.modal-meta { display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+.modal-genre { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:3px; color:var(--gold-dim); text-transform:uppercase; border:1px solid var(--gold-dim); padding:3px 10px; }
+.modal-duration { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-mid); letter-spacing:1px; }
+.modal-year { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-dim); letter-spacing:1px; }
+
+.modal-title    { font-family:'Bebas Neue',sans-serif; font-size:48px; letter-spacing:2px; color:var(--cream); line-height:1; margin-bottom:8px; }
+.modal-director { font-size:14px; font-style:italic; color:var(--gold-dim); margin-bottom:24px; }
+.modal-synopsis { font-size:14.5px; line-height:1.75; color:rgba(240,235,224,.68); margin-bottom:24px; flex:1; }
+.modal-divider  { width:40px; height:1px; background:var(--gold-dim); opacity:.5; margin-bottom:20px; }
+
+.crew-section   { margin-bottom:24px; }
+.crew-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:3px; color:var(--text-dim); text-transform:uppercase; margin-bottom:12px; }
+.crew-grid  { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+.crew-item  { border-left:1px solid rgba(201,168,76,.2); padding-left:10px; }
+.crew-role  { font-family:'DM Mono',monospace; font-size:8px; letter-spacing:2px; color:var(--gold-dim); text-transform:uppercase; margin-bottom:2px; }
+.crew-name  { font-size:12.5px; color:var(--cream); }
+
+.modal-actions { display:flex; gap:10px; margin-top:auto; padding-top:20px; }
+.btn-play {
+  flex:1; background:var(--gold); color:var(--dark); border:none;
+  font-family:'Bebas Neue',sans-serif; font-size:18px; letter-spacing:3px;
+  padding:15px 28px; cursor:pointer; transition:all .2s;
+  display:flex; align-items:center; justify-content:center; gap:10px; border-radius:1px;
+}
+.btn-play:hover { background:#e0bc5c; transform:translateY(-1px); box-shadow:0 8px 30px rgba(201,168,76,.25); }
+.btn-add-queue {
+  background:transparent; color:var(--text-mid); border:1px solid rgba(255,255,255,.12);
+  font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px;
+  padding:15px 18px; cursor:pointer; transition:all .2s; border-radius:1px;
+}
+.btn-add-queue:hover { color:var(--gold); border-color:var(--gold-dim); }
+.btn-add-queue.in-queue { color:var(--gold); border-color:var(--gold-dim); background:var(--gold-pale); }
+.btn-close-modal {
+  background:transparent; color:var(--text-dim); border:1px solid rgba(255,255,255,.08);
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px;
+  padding:15px 20px; cursor:pointer; transition:all .2s; border-radius:1px;
+}
+.btn-close-modal:hover { color:var(--cream); border-color:rgba(255,255,255,.25); }
+.modal-close-x { position:absolute; top:14px; right:14px; background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:18px; padding:6px; line-height:1; transition:color .2s; z-index:10; }
+.modal-close-x:hover { color:var(--cream); }
+
+/*  SCHEDULE VIEW  */
+#scheduleView { display:none; padding:0 56px 120px; }
+
+.schedule-cols { display:grid; grid-template-columns:80px 1fr 120px 90px; gap:16px; padding:10px 0; margin-bottom:8px; border-bottom:1px solid var(--border); }
+.sch-col-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:3px; color:var(--text-dim); text-transform:uppercase; }
+
+.schedule-item { display:grid; grid-template-columns:80px 1fr 120px 90px; gap:16px; align-items:center; padding:18px 0; border-bottom:1px solid rgba(255,255,255,.04); cursor:pointer; transition:background .2s; }
+.schedule-item:hover { background:rgba(255,255,255,.02); padding-left:6px; padding-right:6px; border-radius:1px; }
+.schedule-item.now-row { background:rgba(201,168,76,.04); border-color:rgba(201,168,76,.12); }
+
+.sch-slot     { font-family:'DM Mono',monospace; font-size:12px; letter-spacing:1px; color:var(--gold); }
+.sch-title    { font-family:'Bebas Neue',sans-serif; font-size:20px; letter-spacing:1.5px; color:var(--cream); margin-bottom:3px; }
+.sch-director { font-size:12px; font-style:italic; color:var(--text-mid); }
+.sch-genre    { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px; color:var(--gold-dim); text-transform:uppercase; border:1px solid var(--gold-dim); padding:3px 8px; display:inline-block; }
+.sch-status   { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px; text-transform:uppercase; }
+.sch-status.live    { color:var(--red); display:flex; align-items:center; gap:5px; }
+.sch-status.live::before { content:''; width:5px; height:5px; border-radius:50%; background:var(--red); animation:pulse 2s infinite; }
+.sch-status.up-next { color:var(--gold); }
+.sch-status.done    { color:var(--text-dim); }
+
+/*  NOW PLAYING BAR  */
+.now-playing {
+  position:fixed; bottom:0; left:0; right:0;
+  background:rgba(9,7,5,.97); border-top:1px solid rgba(201,168,76,.2);
+  padding:0 56px; height:64px; display:none; align-items:center; gap:24px;
+  backdrop-filter:blur(24px); z-index:400; animation:slideUp .3s ease;
+}
+.now-playing.active { display:flex; }
+@keyframes slideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+
+.np-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:3px; color:var(--red); text-transform:uppercase; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.np-label::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--red); animation:pulse 2s infinite; }
+.np-info { display:flex; flex-direction:column; gap:1px; }
+.np-title    { font-family:'Bebas Neue',sans-serif; font-size:18px; letter-spacing:2px; color:var(--cream); }
+.np-director { font-size:11px; color:var(--text-dim); font-style:italic; }
+
+.np-progress-wrap { flex:1; min-width:60px; max-width:260px; }
+.np-progress-label { display:flex; justify-content:space-between; font-family:'DM Mono',monospace; font-size:9px; color:var(--text-dim); margin-bottom:5px; }
+.np-progress-track { width:100%; height:2px; background:rgba(255,255,255,.08); border-radius:1px; overflow:hidden; }
+.np-progress-fill  { height:100%; background:var(--gold); width:0%; transition:width 1s linear; border-radius:1px; }
+
+.np-spacer { flex:1; }
+.vfs-watermark { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:4px; color:rgba(201,168,76,.2); white-space:nowrap; }
+.np-controls { display:flex; gap:8px; }
+.np-btn { background:transparent; border:1px solid rgba(255,255,255,.1); color:var(--text-mid); font-family:'DM Mono',monospace; font-size:10px; letter-spacing:1px; padding:7px 16px; cursor:pointer; transition:all .2s; border-radius:1px; }
+.np-btn:hover { color:var(--cream); border-color:rgba(255,255,255,.3); }
+.np-btn.danger { border-color:rgba(192,40,40,.3); color:rgba(255,100,100,.7); }
+.np-btn.danger:hover { background:var(--red-dim); color:#ff8080; border-color:var(--red); }
+
+/*  SHORTCUTS  */
+.shortcuts-hint {
+  position:fixed; bottom:80px; left:56px; z-index:300;
+  display:none; flex-direction:column; gap:6px;
+  background:#100e0b; border:1px solid var(--border); padding:16px 20px; border-radius:2px;
+}
+.shortcuts-hint.open { display:flex; }
+.sh-row { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.sh-key  { font-family:'DM Mono',monospace; font-size:9px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); padding:2px 8px; border-radius:2px; color:var(--cream-dim); }
+.sh-desc { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:1.5px; color:var(--text-dim); text-transform:uppercase; }
+.shortcuts-toggle { position:fixed; bottom:80px; left:56px; z-index:301; background:none; border:none; color:var(--text-dim); font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px; cursor:pointer; padding:4px 0; transition:color .2s; }
+.shortcuts-toggle:hover { color:var(--text-mid); }
+
+/*  TOAST  */
+.toast {
+  position:fixed; top:80px; right:24px; z-index:9997;
+  background:#1a1814; border:1px solid var(--border-mid);
+  padding:12px 18px; border-radius:2px;
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:1.5px; color:var(--gold);
+  transform:translateX(260px); opacity:0; transition:all .3s cubic-bezier(.25,.46,.45,.94);
+}
+.toast.show { transform:translateX(0); opacity:1; }
+
+/*  RESPONSIVE  */
+@media(max-width:860px){
+  header { padding:18px 24px; flex-wrap:wrap; gap:14px; }
+  .header-center { display:none; }
+  .toolbar,.section-header,.film-grid,#scheduleView { padding-left:20px; padding-right:20px; }
+  .modal-content { grid-template-columns:1fr; width:96vw; }
+  .modal-poster  { aspect-ratio:16/9; min-height:auto; }
+  .now-playing   { padding:0 20px; }
+  .shortcuts-toggle,.shortcuts-hint { left:20px; }
+  .queue-panel,.queue-toggle { right:12px; }
+}
+</style>
+</head>
+<body>
+
+<!-- filmstrip decoration -->
+<div class="filmstrip"><div class="filmstrip-holes" id="filmstripHoles"></div></div>
+
+<!--  HEADER  -->
+<header>
+  <div class="logo-block">
+    <div class="logo-vfs">VFS</div>
+    <div class="logo-div"></div>
+    <div class="logo-text">
+      <span class="t1">VIT Film Society</span>
+      <span class="t2">Vellore Institute of Technology</span>
+    </div>
+  </div>
+
+  <nav class="header-center">
+    <button class="nav-tab active" onclick="switchView('gallery')" id="tab-gallery">Films</button>
+    <button class="nav-tab"        onclick="switchView('schedule')" id="tab-schedule">Programme</button>
+  </nav>
+
+  <div class="header-right">
+    <span class="event-label">Now Screening</span>
+    <span class="event-name">Frames &amp; Stories 2026</span>
+    <span class="live-tag">Live Event</span>
+  </div>
+</header>
+
+<!--  GALLERY VIEW  -->
+<div id="galleryView">
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="searchInput" placeholder="Search films, directors" oninput="filterFilms()">
+    </div>
+    <div class="filter-pills" id="filterPills"></div>
+    <select class="sort-sel" id="sortSel" onchange="filterFilms()">
+      <option value="default">Default order</option>
+      <option value="title">Title A–Z</option>
+      <option value="duration">Duration</option>
+      <option value="genre">Genre</option>
+    </select>
+  </div>
+
+  <div class="section-header">
+    <span class="section-title">Official Selection</span>
+    <span class="section-count" id="filmCount"></span>
+    <div class="section-line"></div>
+  </div>
+
+  <div class="film-grid" id="filmGrid"></div>
+</div>
+
+<!--  SCHEDULE VIEW  -->
+<div id="scheduleView">
+  <div class="section-header" style="padding-top:40px;">
+    <span class="section-title">Programme</span>
+    <span class="section-count">Frames &amp; Stories 2026</span>
+    <div class="section-line"></div>
+  </div>
+  <div class="schedule-cols">
+    <span class="sch-col-label">Slot</span>
+    <span class="sch-col-label">Film</span>
+    <span class="sch-col-label">Genre</span>
+    <span class="sch-col-label">Status</span>
+  </div>
+  <div id="scheduleList"></div>
+</div>
+
+<!--  FILM MODAL  -->
+<div class="film-modal" id="filmModal">
+  <div class="modal-backdrop" onclick="closeModal()"></div>
+  <div class="modal-content">
+    <button class="modal-close-x" onclick="closeModal()">&#x2715;</button>
+    <div class="modal-poster">
+      <div class="modal-poster-ph" id="modalPoster"></div>
+      <div class="modal-poster-overlay"></div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-meta">
+        <span class="modal-genre"    id="modalGenre"></span>
+        <span class="modal-duration" id="modalDuration"></span>
+        <span class="modal-year"     id="modalYear"></span>
+      </div>
+      <div class="modal-title"    id="modalTitle"></div>
+      <div class="modal-director" id="modalDirector"></div>
+      <div class="modal-synopsis" id="modalSynopsis"></div>
+      <div class="modal-divider"></div>
+      <div class="crew-section">
+        <div class="crew-label">Crew</div>
+        <div class="crew-grid" id="modalCrew"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-play"        id="playBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          SCREEN NOW
+        </button>
+        <button class="btn-add-queue"   id="queueBtn" onclick="toggleQueueFromModal()">+ QUEUE</button>
+        <button class="btn-close-modal" onclick="closeModal()">CLOSE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!--  QUEUE PANEL  -->
+<div class="queue-panel" id="queuePanel">
+  <div class="queue-header">
+    <span class="queue-header-title">Screening Queue</span>
+    <button class="queue-close-btn" onclick="toggleQueue()">&#x2715;</button>
+  </div>
+  <div class="queue-list" id="queueList"></div>
+  <div class="queue-footer">
+    <button class="btn-queue-play"  onclick="playNextInQueue()">&#9654; PLAY NEXT</button>
+    <button class="btn-queue-clear" onclick="clearQueue()">CLEAR</button>
+  </div>
+</div>
+
+<button class="queue-toggle" id="queueToggle" onclick="toggleQueue()">
+  QUEUE <span class="queue-badge" id="queueBadge">0</span>
+</button>
+
+<!--  NOW PLAYING  -->
+<div class="now-playing" id="nowPlaying">
+  <span class="np-label">Screening</span>
+  <div class="np-info">
+    <div class="np-title"    id="npTitle"></div>
+    <div class="np-director" id="npDirector"></div>
+  </div>
+  <div class="np-progress-wrap">
+    <div class="np-progress-label">
+      <span id="npElapsed">0:00</span>
+      <span id="npTotal"></span>
+    </div>
+    <div class="np-progress-track">
+      <div class="np-progress-fill" id="npProgressFill"></div>
+    </div>
+  </div>
+  <div class="np-spacer"></div>
+  <span class="vfs-watermark">VFS &middot; VIT FILM SOCIETY</span>
+  <div class="np-controls">
+    <button class="np-btn"        onclick="pauseScreening()" id="npPauseBtn">&#9646;&#9646; PAUSE</button>
+    <button class="np-btn danger" onclick="stopScreening()">&#9632; END</button>
+  </div>
+</div>
+
+<!-- keyboard shortcuts -->
+<div class="shortcuts-hint" id="shortcutsHint">
+  <div class="sh-row"><span class="sh-key">Esc</span>  <span class="sh-desc">Close / dismiss</span></div>
+  <div class="sh-row"><span class="sh-key">Space</span><span class="sh-desc">Pause / resume</span></div>
+  <div class="sh-row"><span class="sh-key">S</span>    <span class="sh-desc">End screening</span></div>
+  <div class="sh-row"><span class="sh-key">Q</span>    <span class="sh-desc">Toggle queue</span></div>
+  <div class="sh-row"><span class="sh-key">F</span>    <span class="sh-desc">Films / programme</span></div>
+  <div class="sh-row"><span class="sh-key">/</span>    <span class="sh-desc">Focus search</span></div>
+</div>
+<button class="shortcuts-toggle" onclick="toggleShortcuts()">&#9000; shortcuts</button>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// 
+//  FILM DATA
+//   Add a "posterUrl" field and swap generatePoster() with an
+//    <img> tag to use real posters.
+//   Add a "file" field with the video path for Electron/mpv.
+// 
+const films = [
+  {
+    id:1, title:"BETWEEN SHADOWS", genre:"Drama",
+    durationMins:18, duration:"18 min", year:"2025", slot:"10:00",
+    director:"Arjun Menon",
+    synopsis:"A night watchman at a crumbling archive discovers a reel of film that seems to document events that haven't happened yet. A meditative short on memory, loss, and the nature of time—shot in the abandoned corridors of a Pondicherry library.",
+    file:"/films/between-shadows.mp4",
+    crew:[
+      {role:"Director",name:"Arjun Menon"},{role:"Cinematographer",name:"Priya Nair"},
+      {role:"Editor",name:"Kiran Desai"},{role:"Sound Design",name:"Rahul Iyer"},
+      {role:"Original Score",name:"Meera Subramanian"},{role:"Producer",name:"Dev Krishnan"},
+    ],
+    colors:["#10091e","#1e1030","#b09050","#08040f"],
+  },
+  {
+    id:2, title:"SALT & SMOKE", genre:"Documentary",
+    durationMins:22, duration:"22 min", year:"2025", slot:"10:30",
+    director:"Sanya Kapoor",
+    synopsis:"Three generations of a Chennai street food family navigate change as the city modernises around them. A tender portrait of tradition under pressure, woven from 40 hours of kitchen-floor footage.",
+    file:"/films/salt-smoke.mp4",
+    crew:[
+      {role:"Director",name:"Sanya Kapoor"},{role:"Cinematographer",name:"Ravi Sharma"},
+      {role:"Editor",name:"Ananya Rao"},{role:"Sound",name:"Vijay Kumar"},
+      {role:"Colorist",name:"Laleh Ahmadi"},{role:"Producer",name:"Tara Singh"},
+    ],
+    colors:["#1e0c00","#3a1a00","#d08840","#0f0600"],
+  },
+  {
+    id:3, title:"FREQUENCY", genre:"Thriller",
+    durationMins:14, duration:"14 min", year:"2025", slot:"11:00",
+    director:"Rohan Verma",
+    synopsis:"An amateur radio operator in Vellore begins picking up transmissions from a missing girl — or so he believes. A taut, single-location thriller about obsession, silence, and the stories we tell ourselves.",
+    file:"/films/frequency.mp4",
+    crew:[
+      {role:"Director",name:"Rohan Verma"},{role:"Cinematographer",name:"Aditi Patel"},
+      {role:"Editor",name:"Sameer Joshi"},{role:"Sound Design",name:"Neha Bhatt"},
+      {role:"VFX",name:"Kartik Anand"},{role:"Producer",name:"Isha Mehta"},
+    ],
+    colors:["#001810","#002818","#28b870","#000c08"],
+  },
+  {
+    id:4, title:"THE LAST AUTORICKSHAW", genre:"Comedy",
+    durationMins:11, duration:"11 min", year:"2025", slot:"11:30",
+    director:"Divya Krishnan",
+    synopsis:"Chennai's final auto driver refuses to surrender to ride-sharing apps. A warm, absurdist comedy about stubbornness, dignity, and knowing exactly when to let go.",
+    file:"/films/last-auto.mp4",
+    crew:[
+      {role:"Director",name:"Divya Krishnan"},{role:"Cinematographer",name:"Ashok Rao"},
+      {role:"Editor",name:"Preethi Nair"},{role:"Sound",name:"Bala Subramaniam"},
+      {role:"Art Director",name:"Sunita Pillai"},{role:"Producer",name:"Keshav Iyer"},
+    ],
+    colors:["#1e0e00","#301600","#f0a020","#0f0700"],
+  },
+  {
+    id:5, title:"PARALLAX", genre:"Experimental",
+    durationMins:8, duration:"8 min", year:"2025", slot:"11:50",
+    director:"Nisha Arora",
+    synopsis:"A formally daring visual essay exploring the gap between how we see ourselves and how we are seen. Shot entirely on expired 16mm film, processed in a student kitchen sink.",
+    file:"/films/parallax.mp4",
+    crew:[
+      {role:"Director",name:"Nisha Arora"},{role:"Cinematographer",name:"Nisha Arora"},
+      {role:"Editor",name:"Nisha Arora"},{role:"Sound Design",name:"Avni Shah"},
+      {role:"Grade",name:"Rishi Mehta"},{role:"Producer",name:"College Arts Fund"},
+    ],
+    colors:["#080814","#101028","#6068e8","#030308"],
+  },
+  {
+    id:6, title:"MONSOON LETTER", genre:"Romance",
+    durationMins:20, duration:"20 min", year:"2025", slot:"12:10",
+    director:"Aditya Suresh",
+    synopsis:"Two strangers in Mumbai shelter from a violent monsoon, and over one afternoon form something fragile and entirely unexpected. A film about almost.",
+    file:"/films/monsoon-letter.mp4",
+    crew:[
+      {role:"Director",name:"Aditya Suresh"},{role:"Cinematographer",name:"Kavya Menon"},
+      {role:"Editor",name:"Rohini Pillai"},{role:"Sound Design",name:"Aryan Patel"},
+      {role:"Score",name:"Mira Das"},{role:"Producer",name:"Leela Krishnamurthy"},
+    ],
+    colors:["#00101e","#001830","#3888b8","#00080f"],
+  },
+  {
+    id:7, title:"THE CURATOR'S HAND", genre:"Drama",
+    durationMins:25, duration:"25 min", year:"2025", slot:"12:40",
+    director:"Meghna Pillai",
+    synopsis:"A museum conservator in Mysore discovers a forgery inside a piece she has spent three years restoring. Confronting the forgery means confronting everything she believed about authorship and legacy.",
+    file:"/films/curators-hand.mp4",
+    crew:[
+      {role:"Director",name:"Meghna Pillai"},{role:"Cinematographer",name:"Sundar Natarajan"},
+      {role:"Editor",name:"Chitra Rao"},{role:"Sound Design",name:"Arun Babu"},
+      {role:"Production Design",name:"Lata Menon"},{role:"Producer",name:"Vidya Krishnan"},
+    ],
+    colors:["#140e06","#221608","#c8902c","#0a0703"],
+  },
+  {
+    id:8, title:"STATIC", genre:"Experimental",
+    durationMins:6, duration:"6 min", year:"2025", slot:"13:10",
+    director:"Rahul Bose",
+    synopsis:"Pure image and sound: six minutes of analogue television static, radio silence, and found footage from forgotten videotapes. An elegy for dead media.",
+    file:"/films/static.mp4",
+    crew:[
+      {role:"Director",name:"Rahul Bose"},{role:"Editor",name:"Rahul Bose"},
+      {role:"Sound",name:"Pooja Varma"},{role:"Archive Research",name:"Geeta Banerjee"},
+      {role:"Grade",name:"Kiran Mehta"},{role:"Producer",name:"Self-produced"},
+    ],
+    colors:["#0a0a0a","#181818","#909090","#050505"],
+  },
+];
+
+// 
+//  STATE
+// 
+let currentFilm      = null;
+let screeningFilm    = null;
+let screeningPaused  = false;
+let activeGenre      = 'all';
+let queue            = [];
+let queueOpen        = false;
+let screeningTimer   = null;
+let screeningElapsed = 0;
+
+// 
+//  INIT
+// 
+(function init(){
+  // Filmstrip holes
+  const holes = document.getElementById('filmstripHoles');
+  for(let i=0;i<90;i++){
+    const h = document.createElement('div');
+    h.className = 'filmstrip-hole';
+    holes.appendChild(h);
+  }
+
+  // Genre pills
+  const genres = ['All', ...new Set(films.map(f => f.genre))];
+  document.getElementById('filterPills').innerHTML = genres.map(g =>
+    `<button class="pill${g==='All'?' active':''}" data-genre="${g.toLowerCase()}"
+       onclick="setGenre(this,'${g.toLowerCase()}')">${g}</button>`
+  ).join('');
+
+  renderGrid();
+  renderSchedule();
+})();
+
+// 
+//  POSTER GENERATOR
+//  Swap generatePoster(film) with <img src="..."> for real posters
+// 
+function generatePoster(film){
+  const [c1,c2,c3,c4]=film.colors, id=film.id;
+  return `<svg width="100%" height="100%" viewBox="0 0 200 300"
+    xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="pg${id}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%"   stop-color="${c1}"/>
+        <stop offset="55%"  stop-color="${c2}"/>
+        <stop offset="100%" stop-color="${c4}"/>
+      </linearGradient>
+      <linearGradient id="pb${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%"   stop-color="black" stop-opacity="0"/>
+        <stop offset="100%" stop-color="black" stop-opacity="0.88"/>
+      </linearGradient>
+    </defs>
+    <rect width="200" height="300" fill="url(#pg${id})"/>
+    <ellipse cx="150" cy="70" rx="130" ry="100" fill="${c3}" opacity="0.10" transform="rotate(-25 150 70)"/>
+    <ellipse cx="50" cy="240" rx="110" ry="75" fill="${c3}" opacity="0.07" transform="rotate(15 50 240)"/>
+    <line x1="0" y1="195" x2="200" y2="105" stroke="${c3}" stroke-width="0.6" opacity="0.35"/>
+    <line x1="0" y1="215" x2="200" y2="125" stroke="${c3}" stroke-width="0.3" opacity="0.2"/>
+    <rect width="200" height="300" fill="url(#pb${id})"/>
+    <rect x="20" y="248" width="34" height="1.5" fill="${c3}" opacity="0.75"/>
+    <text x="20" y="268" font-family="'Bebas Neue',sans-serif" font-size="16"
+      fill="white" opacity="0.85" letter-spacing="2">${film.title.split(' ').slice(0,2).join(' ')}</text>
+    <text x="20" y="282" font-family="'Crimson Pro',serif" font-size="9"
+      fill="white" opacity="0.4" font-style="italic">${film.director}</text>
+  </svg>`;
+}
+
+// 
+//  GALLERY
+// 
+function getFilteredFilms(){
+  const q    = document.getElementById('searchInput').value.toLowerCase().trim();
+  const sort = document.getElementById('sortSel').value;
+  let list   = films.filter(f => {
+    const genreOk  = activeGenre==='all' || f.genre.toLowerCase()===activeGenre;
+    const searchOk = !q || f.title.toLowerCase().includes(q) ||
+                          f.director.toLowerCase().includes(q) ||
+                          f.synopsis.toLowerCase().includes(q);
+    return genreOk && searchOk;
+  });
+  if(sort==='title')    list=[...list].sort((a,b)=>a.title.localeCompare(b.title));
+  if(sort==='duration') list=[...list].sort((a,b)=>a.durationMins-b.durationMins);
+  if(sort==='genre')    list=[...list].sort((a,b)=>a.genre.localeCompare(b.genre));
+  return list;
+}
+
+function renderGrid(){
+  const list    = getFilteredFilms();
+  const grid    = document.getElementById('filmGrid');
+  const counter = document.getElementById('filmCount');
+  counter.textContent = `${list.length} film${list.length!==1?'s':''}`;
+
+  if(!list.length){
+    grid.innerHTML=`<div class="empty-state">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <p>No films matched your search</p>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map((film,i) => {
+    const inQ = queue.some(q=>q.id===film.id);
+    return `<div class="film-card" onclick="openFilm(${film.id})" style="animation-delay:${i*.04}s">
+      <div class="poster-wrap">
+        <div class="poster-placeholder">${generatePoster(film)}</div>
+        <div class="card-overlay"></div>
+        <div class="play-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </div>
+        <button class="queue-btn${inQ?' queued':''}"
+                onclick="event.stopPropagation();toggleFilmQueue(${film.id})"
+                title="${inQ?'Remove from queue':'Add to queue'}">${inQ?'&#10003;':'+'}</button>
+        <div class="duration-badge">${film.duration}</div>
+      </div>
+      <div class="card-info">
+        <div class="card-genre">${film.genre}</div>
+        <div class="card-title">${film.title}</div>
+        <div class="card-director">${film.director}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterFilms(){ renderGrid(); }
+
+function setGenre(el, genre){
+  activeGenre = genre;
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  renderGrid();
+}
+
+// 
+//  SCHEDULE
+// 
+function renderSchedule(){
+  const sorted = [...films].sort((a,b)=>a.slot.localeCompare(b.slot));
+  document.getElementById('scheduleList').innerHTML = sorted.map((film,i)=>{
+    const isLive = screeningFilm && screeningFilm.id===film.id;
+    const isNext = !screeningFilm && i===0;
+    let sc='', sl='—';
+    if(isLive)       { sc='live';    sl='NOW LIVE'; }
+    else if(isNext)  { sc='up-next'; sl='UP NEXT';  }
+    return `<div class="schedule-item${isLive?' now-row':''}" onclick="openFilm(${film.id})">
+      <span class="sch-slot">${film.slot}</span>
+      <div><div class="sch-title">${film.title}</div><div class="sch-director">${film.director}</div></div>
+      <span class="sch-genre">${film.genre}</span>
+      <span class="sch-status ${sc}">${sl}</span>
+    </div>`;
+  }).join('');
+}
+
+// 
+//  VIEW SWITCHING
+// 
+function switchView(view){
+  const g=document.getElementById('galleryView');
+  const s=document.getElementById('scheduleView');
+  const tg=document.getElementById('tab-gallery');
+  const ts=document.getElementById('tab-schedule');
+  if(view==='gallery'){
+    g.style.display=''; s.style.display='none';
+    tg.classList.add('active'); ts.classList.remove('active');
+  } else {
+    g.style.display='none'; s.style.display='block';
+    tg.classList.remove('active'); ts.classList.add('active');
+    renderSchedule();
+  }
+}
+
+// 
+//  MODAL
+// 
+function openFilm(id){
+  currentFilm = films.find(f=>f.id===id);
+  if(!currentFilm) return;
+  const inQ = queue.some(q=>q.id===currentFilm.id);
+
+  document.getElementById('modalPoster').innerHTML    = generatePoster(currentFilm);
+  document.getElementById('modalGenre').textContent   = currentFilm.genre;
+  document.getElementById('modalDuration').textContent= currentFilm.duration;
+  document.getElementById('modalYear').textContent    = currentFilm.year;
+  document.getElementById('modalTitle').textContent   = currentFilm.title;
+  document.getElementById('modalDirector').textContent= `Directed by ${currentFilm.director}`;
+  document.getElementById('modalSynopsis').textContent= currentFilm.synopsis;
+  document.getElementById('modalCrew').innerHTML = currentFilm.crew.map(c=>
+    `<div class="crew-item"><div class="crew-role">${c.role}</div><div class="crew-name">${c.name}</div></div>`
+  ).join('');
+
+  const qb=document.getElementById('queueBtn');
+  qb.textContent = inQ?'&#10003; IN QUEUE':'+ QUEUE';
+  qb.className   = 'btn-add-queue'+(inQ?' in-queue':'');
+
+  document.getElementById('playBtn').onclick = ()=>startScreening(currentFilm);
+  document.getElementById('filmModal').classList.add('active');
+  document.body.style.overflow='hidden';
+}
+
+function closeModal(){
+  document.getElementById('filmModal').classList.remove('active');
+  document.body.style.overflow='';
+  currentFilm=null;
+}
+
+function toggleQueueFromModal(){
+  if(!currentFilm) return;
+  toggleFilmQueue(currentFilm.id);
+  const inQ = queue.some(q=>q.id===currentFilm.id);
+  const qb  = document.getElementById('queueBtn');
+  qb.textContent = inQ?'&#10003; IN QUEUE':'+ QUEUE';
+  qb.className   = 'btn-add-queue'+(inQ?' in-queue':'');
+}
+
+// 
+//  QUEUE
+// 
+function toggleFilmQueue(id){
+  const film = films.find(f=>f.id===id);
+  const idx  = queue.findIndex(q=>q.id===id);
+  if(idx>=0){ queue.splice(idx,1); showToast('Removed from queue'); }
+  else      { queue.push(film);    showToast(`Queued: ${film.title}`); }
+  updateQueueUI();
+  renderGrid();
+}
+
+function toggleQueue(){
+  queueOpen = !queueOpen;
+  document.getElementById('queuePanel').classList.toggle('open',queueOpen);
+}
+
+function updateQueueUI(){
+  const badge  = document.getElementById('queueBadge');
+  const toggle = document.getElementById('queueToggle');
+  const listEl = document.getElementById('queueList');
+  badge.textContent = queue.length;
+  toggle.classList.toggle('visible', queue.length>0);
+
+  if(!queue.length){
+    listEl.innerHTML=`<div style="padding:24px;text-align:center;color:var(--text-dim);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;">QUEUE IS EMPTY</div>`;
+    if(queueOpen) toggleQueue();
+    return;
+  }
+  listEl.innerHTML = queue.map((film,i)=>`
+    <div class="queue-item" onclick="openFilm(${film.id})">
+      <span class="queue-item-num">${String(i+1).padStart(2,'0')}</span>
+      <div class="queue-item-info">
+        <div class="queue-item-title">${film.title}</div>
+        <div class="queue-item-dur">${film.duration} &middot; ${film.genre}</div>
+      </div>
+      <button class="queue-remove-btn" onclick="event.stopPropagation();toggleFilmQueue(${film.id})">&#x2715;</button>
+    </div>`).join('');
+}
+
+function clearQueue(){
+  queue=[]; updateQueueUI(); renderGrid(); showToast('Queue cleared');
+}
+
+function playNextInQueue(){
+  if(!queue.length) return;
+  const next = queue.shift();
+  updateQueueUI();
+  startScreening(next);
+}
+
+// 
+//  SCREENING + TIMER
+// 
+function startScreening(film){
+  closeModal();
+  stopTimer();
+  screeningFilm=film; screeningPaused=false; screeningElapsed=0;
+
+  // Launch mpv via Electron; falls back gracefully to fake timer in browser mode
+  if (window.electronAPI) {
+    window.electronAPI.playFilm(film.file, film.title).then(res => {
+      if (res && res.ok === false && res.reason !== 'cancelled') {
+        showToast('Could not open film — check file path');
+      }
+    });
+  }
+
+  const totalSecs = film.durationMins * 60;
+  document.getElementById('npTitle').textContent    = film.title;
+  document.getElementById('npDirector').textContent = film.director;
+  document.getElementById('npTotal').textContent    = film.duration;
+  document.getElementById('npElapsed').textContent  = '0:00';
+  document.getElementById('npProgressFill').style.width='0%';
+  document.getElementById('npPauseBtn').textContent = '&#9646;&#9646; PAUSE';
+  document.getElementById('nowPlaying').classList.add('active');
+  startTimer(totalSecs);
+  renderSchedule();
+  showToast(`Now screening: ${film.title}`);
+}
+
+function startTimer(totalSecs){
+  screeningTimer = setInterval(()=>{
+    if(screeningPaused) return;
+    screeningElapsed++;
+    const pct = Math.min(screeningElapsed/totalSecs*100, 100);
+    document.getElementById('npProgressFill').style.width = pct+'%';
+    document.getElementById('npElapsed').textContent = fmt(screeningElapsed);
+    if(screeningElapsed>=totalSecs){
+      stopTimer();
+      if(queue.length>0) setTimeout(playNextInQueue,1200);
+    }
+  },1000);
+}
+
+function stopTimer(){ if(screeningTimer){ clearInterval(screeningTimer); screeningTimer=null; } }
+
+function pauseScreening(){
+  screeningPaused = !screeningPaused;
+  document.getElementById('npPauseBtn').textContent = screeningPaused?'&#9654; RESUME':'&#9646;&#9646; PAUSE';
+  if (window.electronAPI) window.electronAPI.togglePause();
+}
+
+function stopScreening(){
+  stopTimer(); screeningFilm=null; screeningPaused=false;
+  document.getElementById('nowPlaying').classList.remove('active');
+  if (window.electronAPI) window.electronAPI.stopFilm();
+  renderSchedule();
+}
+
+function fmt(s){ return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
+
+// 
+//  TOAST
+// 
+let _toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  if(_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+// 
+//  KEYBOARD
+// 
+function toggleShortcuts(){ document.getElementById('shortcutsHint').classList.toggle('open'); }
+
+document.addEventListener('keydown', e=>{
+  const modalOpen    = document.getElementById('filmModal').classList.contains('active');
+  const searchFocused= document.activeElement===document.getElementById('searchInput');
+  if(searchFocused) return;
+  switch(e.key){
+    case 'Escape':
+      if(modalOpen) closeModal();
+      else if(queueOpen) toggleQueue();
+      break;
+    case ' ':
+      if(screeningFilm && !modalOpen){ e.preventDefault(); pauseScreening(); }
+      break;
+    case 's': case 'S':
+      if(screeningFilm && !modalOpen) stopScreening();
+      break;
+    case 'q': case 'Q':
+      if(queue.length && !modalOpen) toggleQueue();
+      break;
+    case 'f': case 'F':
+      if(!modalOpen){
+        const gv=document.getElementById('galleryView');
+        switchView(gv.style.display==='none'?'gallery':'schedule');
+      }
+      break;
+    case '/':
+      e.preventDefault();
+      switchView('gallery');
+      document.getElementById('searchInput').focus();
+      break;
+  }
+});
+
+// =================================================================
+// ELECTRON ↔ MPV BRIDGE
+// When running inside Electron, real mpv events replace the fake timer.
+// When running in a plain browser, nothing here executes.
+// =================================================================
+if (window.electronAPI) {
+
+  // Check mpv is installed and warn if not
+  window.electronAPI.getMpvInstalled().then(({ installed, version }) => {
+    if (!installed) {
+      showToast('mpv not found — install mpv and restart');
+      console.warn('[VFS] mpv not detected on PATH');
+    } else {
+      console.log('[VFS] mpv detected:', version);
+    }
+  });
+
+  let _mpvDuration = 0;
+
+  // Real duration from mpv (fires once per file)
+  window.electronAPI.onMpvDuration(({ duration }) => {
+    _mpvDuration = duration;
+    // Update the total label with the actual duration
+    document.getElementById('npTotal').textContent = fmt(Math.round(duration));
+  });
+
+  // Real-time position — drives the progress bar, replaces fake timer
+  window.electronAPI.onMpvPosition(({ pos }) => {
+    if (!screeningFilm) return;
+    // Kill the fake timer once we have real data
+    stopTimer();
+    const total = _mpvDuration || (screeningFilm.durationMins * 60);
+    const pct   = Math.min(pos / total * 100, 100);
+    document.getElementById('npProgressFill').style.width = pct + '%';
+    document.getElementById('npElapsed').textContent      = fmt(Math.floor(pos));
+  });
+
+  // mpv tells us about its own pause state (e.g. user presses space in mpv window)
+  window.electronAPI.onMpvPauseState(({ paused }) => {
+    screeningPaused = paused;
+    document.getElementById('npPauseBtn').textContent =
+      paused ? '&#9654; RESUME' : '&#9646;&#9646; PAUSE';
+  });
+
+  // Film ended in mpv (end-of-file)
+  window.electronAPI.onMpvEnded(() => {
+    stopTimer();
+    screeningFilm   = null;
+    screeningPaused = false;
+    _mpvDuration    = 0;
+    document.getElementById('nowPlaying').classList.remove('active');
+    renderSchedule();
+    if (queue.length > 0) {
+      setTimeout(playNextInQueue, 1200);
+    } else {
+      showToast('Screening complete');
+    }
+  });
+
+  // mpv error (not installed, file not found, etc.)
+  window.electronAPI.onMpvError(msg => {
+    showToast('mpv: ' + msg.split('\n')[0]);
+    console.error('[mpv error]', msg);
+  });
+
+  // Make the now-playing progress bar clickable to seek
+  document.querySelector('.np-progress-track').addEventListener('click', e => {
+    if (!screeningFilm || !_mpvDuration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pct  = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    window.electronAPI.seek(pct * _mpvDuration);
+  });
+}
+</script>
+</body>
+</html>
